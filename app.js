@@ -66,6 +66,7 @@
     { label: "Where does it pay back?", href: "demos/payback.html" },
     { label: "Build Factory", href: "work/build-factory.html" },
     { label: "Speed Test", href: "work/speed-test.html" },
+    { label: "Voice AI (bank)", href: "work/voice-ai.html" },
     { label: "CV", href: "cv.html" },
     { label: "LinkedIn", act: function () { window.open("https://www.linkedin.com/in/muhammad-ali-fida/", "_blank", "noopener"); }, hint: "external ↗" },
     { label: "GitHub", act: function () { window.open("https://github.com/M-AliFida", "_blank", "noopener"); }, hint: "external ↗" },

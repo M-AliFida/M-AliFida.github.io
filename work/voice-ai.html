@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice AI for a bank — Ali Fida</title>
+<meta name="description" content="A proof-of-concept conversational banking assistant: one orchestrator across web chat and two phone modes, grounded in the bank's own documents.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.videoframe{display:block;width:100%;border:1px solid var(--border);border-radius:12px;background:var(--track);aspect-ratio:16/9;overflow:hidden}
+.videoframe video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.videoslot{width:100%;aspect-ratio:16/9;border:1px dashed var(--border);border-radius:12px;background:var(--track);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--faint);text-align:center;padding:0 24px}
+.videoslot .play{width:46px;height:46px;border-radius:50%;border:1px solid var(--faint);display:flex;align-items:center;justify-content:center;font-size:16px}
+.rowset{margin-top:28px}
+.rowx{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:10px 0;border-top:1px solid var(--border);color:var(--muted)}
+.rowx:first-child{border-top:0}
+.rowx b{font-weight:600;color:var(--text);flex:0 0 220px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;font:600 10.5px var(--fd);letter-spacing:.02em;padding:4px 10px;background:var(--track);color:var(--muted);text-transform:uppercase}
+@media(max-width:640px){.rowx{display:block;padding:12px 0}.rowx b{display:block}}
+</style>
+</head>
+<body data-depth="1">
+<div class="ip" data-theme="auto">
+<div class="wrap">
+
+<nav aria-label="Site">
+  <a class="m brand" href="../index.html">Ali Fida</a>
+  <a href="../index.html#work">Work</a>
+  <a href="../index.html#demos" class="here">Demos</a>
+  <a href="../cv.html">CV</a>
+</nav>
+
+<header class="phead">
+  <div class="kick">Work · Banking</div>
+  <h1>Voice AI for a bank</h1>
+  <p>A proof-of-concept conversational assistant for a retail bank: one "brain" that answers general product questions and authenticated account questions — across three channels, web chat and two phone modes.</p>
+</header>
+
+<!-- VIDEO: drop the clip at site/assets/voice-ai-demo.mp4 and this slot becomes the player. -->
+<div class="videoslot" id="videoslot">
+  <div class="play" aria-hidden="true">▶</div>
+  <div>Demo video</div>
+  <div class="m" style="font-size:11.5px">add <code>assets/voice-ai-demo.mp4</code> and it appears here</div>
+</div>
+
+<div class="rowset">
+  <div class="rowx"><b>One orchestrator, three channels</b><span>Web chat (streamed), a phone line (speech-to-text → the orchestrator → text-to-speech), and a real-time phone mode — all sharing one brain and one memory.</span></div>
+  <div class="rowx"><b>Grounded in the bank's docs</b><span>Retrieval over the bank's product documents (FAISS + embeddings) before it answers, so replies cite real policy rather than guessing.</span></div>
+  <div class="rowx"><b>Tools, behind authentication</b><span>Typed tools let it authenticate a caller and fetch their products and account data — a person's details are never touched until they've proven who they are.</span></div>
+</div>
+
+<div class="chips">
+  <span class="chip">FastAPI</span><span class="chip">GPT-4o</span><span class="chip">Whisper</span><span class="chip">Twilio</span><span class="chip">FAISS RAG</span>
+</div>
+
+<p class="m note">Proof of concept on mock customer data — no real accounts. The point was the shape: one orchestrator, retrieval-grounded answers, and tools gated behind authentication.</p>
+
+</div>
+</div>
+<script src="../app.js"></script>
+<script>
+  // If the demo clip exists, swap the placeholder for a real player.
+  (function () {
+    var url = "../assets/voice-ai-demo.mp4";
+    fetch(url, { method: "HEAD" }).then(function (r) {
+      if (!r.ok) return;
+      var slot = document.getElementById("videoslot");
+      if (!slot) return;
+      slot.className = "videoframe";
+      slot.innerHTML = '<video controls preload="metadata" playsinline><source src="' + url + '" type="video/mp4"></video>';
+    }).catch(function () {});
+  })();
+</script>
+</body>
+</html>
