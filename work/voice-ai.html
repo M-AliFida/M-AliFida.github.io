@@ -39,12 +39,7 @@
   <p>A proof-of-concept conversational assistant for a retail bank: one "brain" that answers general product questions and authenticated account questions — across three channels, web chat and two phone modes.</p>
 </header>
 
-<!-- VIDEO: drop the clip at site/assets/voice-ai-demo.mp4 and this slot becomes the player. -->
-<div class="videoslot" id="videoslot">
-  <div class="play" aria-hidden="true">▶</div>
-  <div>Demo video</div>
-  <div class="m" style="font-size:11.5px">add <code>assets/voice-ai-demo.mp4</code> and it appears here</div>
-</div>
+<div class="videoframe"><video controls preload="metadata" playsinline><source src="../assets/voice-ai-demo.mp4" type="video/mp4">Your browser can't play this clip — <a href="../assets/voice-ai-demo.mp4">download it</a> instead.</video></div>
 
 <div class="rowset">
   <div class="rowx"><b>One orchestrator, three channels</b><span>Web chat (streamed), a phone line (speech-to-text → the orchestrator → text-to-speech), and a real-time phone mode — all sharing one brain and one memory.</span></div>
@@ -61,18 +56,5 @@
 </div>
 </div>
 <script src="../app.js"></script>
-<script>
-  // If the demo clip exists, swap the placeholder for a real player.
-  (function () {
-    var url = "../assets/voice-ai-demo.mp4";
-    fetch(url, { method: "HEAD" }).then(function (r) {
-      if (!r.ok) return;
-      var slot = document.getElementById("videoslot");
-      if (!slot) return;
-      slot.className = "videoframe";
-      slot.innerHTML = '<video controls preload="metadata" playsinline><source src="' + url + '" type="video/mp4"></video>';
-    }).catch(function () {});
-  })();
-</script>
 </body>
 </html>
