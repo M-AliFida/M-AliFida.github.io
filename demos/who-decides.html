@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Who decides? — Ali Fida</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.panel{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:28px}
+.lab{font:12.5px/1.6 var(--fd);color:var(--muted)}
+.ip input[type="range"]{width:100%;height:44px;margin:0;accent-color:var(--accent)}
+.cell{border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-height:64px;display:flex;flex-direction:column;justify-content:center;font-size:14.5px;color:var(--faint)}
+.cell[data-on="true"]{border-color:var(--text);background:var(--track);color:var(--text);font-weight:600}
+@media(prefers-reduced-motion:no-preference){.cell{transition:background .16s cubic-bezier(.2,.7,.3,1),border-color .16s cubic-bezier(.2,.7,.3,1)}}
+.btn{padding:0 14px}
+.revbtn{text-align:left;padding:0 14px}
+.revbtn+.revbtn{margin-top:0}
+</style>
+</head>
+<body data-depth="1">
+<div class="ip" data-theme="auto">
+<div class="wrap">
+
+<nav aria-label="Site">
+  <a class="m brand" href="../index.html">Ali Fida</a>
+  <a href="../index.html#work">Work</a>
+  <a href="../index.html#demos" class="here">Demos</a>
+  <a href="../cv.html">CV</a>
+</nav>
+
+<header class="phead">
+  <div class="kick">Demo</div>
+  <h1>Who decides?</h1>
+  <p>An agent shouldn't get the same freedom for every action. Set how sure the model is and whether the action can be undone.</p>
+</header>
+
+<div class="panel">
+  <div style="display:flex;flex-wrap:wrap;gap:28px 40px">
+    <div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px">
+      <label for="prob" class="lab" style="display:flex;justify-content:space-between"><span>Fraud probability</span><span id="ptext" style="color:var(--text)">0.40</span></label>
+      <input id="prob" type="range" min="0" max="100" step="1" value="40">
+      <div class="lab" style="margin-top:8px">Can the action be undone?</div>
+      <div id="cols" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+    <div style="flex:2 1 440px;min-width:0;overflow-x:auto">
+      <div id="matrix" style="display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));gap:8px;min-width:440px"></div>
+    </div>
+  </div>
+
+  <div aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin-top:28px;padding-top:24px;border-top:1px solid var(--border)">
+    <div id="action" style="font-size:30px;font-weight:700;letter-spacing:-.02em"></div>
+    <div class="lab" id="decided"></div>
+    <div id="why" style="flex:1 1 100%;color:var(--muted)"></div>
+  </div>
+
+  <div style="margin-top:28px;padding-top:24px;border-top:1px solid var(--border)">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">
+      <button class="btn" id="record" style="color:var(--text);border-color:var(--text)">Record this decision</button>
+      <button class="btn" id="tamper">Tamper with the log</button>
+      <button class="btn" id="reset">Reset</button>
+      <span class="lab" id="chain" aria-live="polite"></span>
+    </div>
+    <div class="m" id="ledger" style="margin-top:16px;font-size:12.5px;line-height:1.9;color:var(--muted)"></div>
+  </div>
+</div>
+
+<p class="m note">The policy table is from a fraud-governance service I built: 358 tests, deployed to Cloud Run as a proof of concept. The log is a real SHA-256 hash chain, computed in your browser.</p>
+
+</div>
+</div>
+<script src="../app.js"></script>
+<script>
+(function () {
+  var S = { p: 40, col: 1, entries: [], brokenAt: 0 };
+  var M = [["allow", "allow", "mfa"], ["allow", "mfa", "escalate"], ["mfa", "block", "escalate"]];
+  var names = { allow: "Allow", mfa: "Step-up MFA", block: "Auto-block", escalate: "Escalate" };
+  var colDefs = [["Reversible", "a login", "Reversible"], ["Low value", "a small purchase", "Irreversible, low value"], ["High value", "a wire transfer", "Irreversible, high value"]];
+  var rowDefs = [["High trust", "p < 0.30"], ["Medium trust", "p 0.30–0.65"], ["Low trust", "p ≥ 0.65"]];
+  var $ = function (id) { return document.getElementById(id); };
+
+  async function sha(text) {
+    try {
+      var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    } catch (e) {
+      var h = 2166136261;
+      for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return ("00000000" + (h >>> 0).toString(16)).slice(-8).repeat(8);
+    }
+  }
+  function now() { var d = new Date(); var z = function (n) { return String(n).padStart(2, "0"); }; return z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()); }
+  async function append(entries, text) {
+    var prev = entries.length ? entries[entries.length - 1].hash : "0".repeat(64);
+    var ts = now();
+    return entries.concat([{ ts: ts, text: text, prev: prev, hash: await sha(prev + "|" + ts + "|" + text) }]);
+  }
+  async function verify(entries) {
+    for (var i = 0; i < entries.length; i++) {
+      var prev = i ? entries[i - 1].hash : "0".repeat(64);
+      if ((await sha(prev + "|" + entries[i].ts + "|" + entries[i].text)) !== entries[i].hash) return i + 1;
+    }
+    return 0;
+  }
+  async function seed() {
+    var e = await append([], "ledger opened");
+    e = await append(e, "escalate · p=0.78 · high value · decided by a person");
+    S.entries = e; S.brokenAt = 0; update();
+  }
+
+  // build static grid + reversibility buttons once
+  var mk = "<div></div>";
+  for (var i = 0; i < 3; i++) mk += '<div class="lab">' + colDefs[i][0] + "</div>";
+  for (var r = 0; r < 3; r++) {
+    mk += '<div class="lab" style="display:flex;flex-direction:column;justify-content:center">' + rowDefs[r][0] + '<span style="color:var(--faint)">' + rowDefs[r][1] + "</span></div>";
+    for (var c = 0; c < 3; c++) mk += '<div class="cell" data-rc="' + r + "-" + c + '">' + names[M[r][c]] + "</div>";
+  }
+  $("matrix").innerHTML = mk;
+  $("cols").innerHTML = colDefs.map(function (cd, i2) {
+    return '<button class="btn revbtn" data-col="' + i2 + '" aria-pressed="false">' + cd[2] + ' <span style="color:var(--faint)">· ' + cd[1] + "</span></button>";
+  }).join("");
+
+  function whyText(row, col, act) {
+    return ["The model sees little risk", "The model is unsure", "The model sees high risk"][row] + " and " +
+      ["the action can be undone", "the action can't be undone, but little is at stake", "the action can't be undone and a lot is at stake"][col] + ". " +
+      { allow: "It goes through.", mfa: "The customer proves who they are first.", block: "It is stopped automatically.", escalate: "A person decides. The model may explain itself, but it cannot change the outcome." }[act];
+  }
+  function cut(h) { return h.slice(0, 10); }
+
+  function update() {
+    var p = S.p / 100;
+    var row = p < 0.30 ? 0 : (p < 0.65 ? 1 : 2);
+    var act = M[row][S.col];
+    $("ptext").textContent = p.toFixed(2);
+    document.querySelectorAll("#matrix .cell").forEach(function (cell) {
+      var rc = cell.getAttribute("data-rc").split("-");
+      cell.setAttribute("data-on", String(+rc[0] === row && +rc[1] === S.col));
+    });
+    document.querySelectorAll("#cols [data-col]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(+b.getAttribute("data-col") === S.col));
+    });
+    $("action").textContent = names[act];
+    $("decided").textContent = act === "escalate" ? "decided by a person" : "decided automatically";
+    $("why").textContent = whyText(row, S.col, act);
+    $("chain").textContent = S.brokenAt ? "chain broken at entry " + S.brokenAt : "chain intact · " + S.entries.length + " entries";
+    $("chain").style.color = S.brokenAt ? "var(--bad)" : "var(--good)";
+    $("ledger").innerHTML = S.entries.slice(-5).map(function (e, i2) {
+      var n = S.entries.length - Math.min(5, S.entries.length) + i2 + 1;
+      return '<div style="display:flex;flex-wrap:wrap;gap:0 16px"><span style="color:var(--faint)">#' + n + " " + e.ts +
+        '</span><span style="color:var(--text)">' + e.text + '</span><span style="color:var(--faint)">' + cut(e.prev) + " → " + cut(e.hash) + "</span></div>";
+    }).join("");
+  }
+
+  $("prob").addEventListener("input", function (e) { S.p = +e.target.value; update(); });
+  document.querySelectorAll("#cols [data-col]").forEach(function (b) {
+    b.addEventListener("click", function () { S.col = +b.getAttribute("data-col"); update(); });
+  });
+  $("record").addEventListener("click", async function () {
+    var p = S.p / 100, row = p < 0.30 ? 0 : (p < 0.65 ? 1 : 2), act = M[row][S.col];
+    var text = names[act].toLowerCase() + " · p=" + p.toFixed(2) + " · " + colDefs[S.col][2].toLowerCase() + " · decided " + (act === "escalate" ? "by a person" : "automatically");
+    S.entries = await append(S.entries, text); update();
+  });
+  $("tamper").addEventListener("click", async function () {
+    var e = S.entries.map(function (x) { return Object.assign({}, x); });
+    if (e.length < 2) return;
+    e[1].text = "allow · p=0.78 · high value · decided automatically";
+    S.brokenAt = await verify(e); S.entries = e; update();
+  });
+  $("reset").addEventListener("click", function () { seed(); });
+
+  seed();
+})();
+</script>
+</body>
+</html>

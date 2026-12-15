@@ -1,0 +1,5 @@
+.DS_Store
+# private contact details — never commit / deploy
+contact.local.js
+cv-private.html
+cv-private.pdf

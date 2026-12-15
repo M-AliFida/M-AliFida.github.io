@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Factory in Slack — Ali Fida</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.panel{border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:hidden}
+.thead{display:flex;justify-content:space-between;gap:16px;padding:12px 24px;border-bottom:1px solid var(--border);font-size:13px;color:var(--muted)}
+.thead .chan{color:var(--text)}
+.thread{padding:12px 24px 20px}
+.msg{display:flex;gap:12px;padding:10px 0}
+.av{flex:none;width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 12px var(--fd);background:var(--track);color:var(--muted)}
+.av[data-kind="app"]{background:var(--accent-soft);color:var(--text)}
+.av[data-kind="guard"]{background:none;border:1px solid var(--warn);color:var(--warn)}
+.msg .who{font-weight:600}
+.msg .tag{font-size:12px;color:var(--faint)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;padding:10px 0 0 44px}
+.rowset{margin-top:40px;padding-top:8px;border-top:1px solid var(--border)}
+.rowx{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:9px 0;color:var(--muted)}.rowx b{font-weight:600;color:var(--text)}
+@media(max-width:640px){.rowx{display:block;padding:10px 0}.rowx b{display:block}}
+</style>
+</head>
+<body data-depth="1">
+<div class="ip" data-theme="auto">
+<div class="wrap">
+
+<nav aria-label="Site">
+  <a class="m brand" href="../index.html">Ali Fida</a>
+  <a href="../index.html#work">Work</a>
+  <a href="../index.html#demos" class="here">Demos</a>
+  <a href="../cv.html">CV</a>
+</nav>
+
+<header class="phead">
+  <div class="kick">Demo</div>
+  <h1>Factory in Slack</h1>
+  <p>The agents do the work. A person still signs each gate, from the thread they're already in. You're the reviewer.</p>
+</header>
+
+<div class="panel">
+  <div class="m thead"><span class="chan"># connectivity-factory</span><span id="count">thread · 1 messages</span></div>
+  <div class="thread" aria-live="polite">
+    <div id="msgs"></div>
+    <div class="acts" id="acts"></div>
+  </div>
+</div>
+
+<div class="rowset">
+  <div class="rowx"><b>Human gates</b><span>Plans and merges are approved in the thread, by a named person</span></div>
+  <div class="rowx"><b>Daily digest</b><span>What the agents shipped, and what is waiting on someone</span></div>
+  <div class="rowx"><b>Ask the pipeline</b><span>"Why did this build fail?" answered from the run log</span></div>
+</div>
+
+<p class="m note">Sample thread. The pipeline reaches Slack through MCP, so a gate is a button in a channel rather than a meeting. My team ships ~135 PRs a month through the Factory.</p>
+
+</div>
+</div>
+<script src="../app.js"></script>
+<script>
+(function () {
+  var state = { step: 0, sentBack: false };
+  var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  function build() {
+    var S = state;
+    var app = function (t, x) { return { kind: "app", av: "F", who: "Factory", tag: "app", time: t, text: x, color: "var(--text)" }; };
+    var me = function (t, x) { return { kind: "person", av: "You", who: "You", tag: "", time: t, text: x, color: "var(--text)" }; };
+    var guard = function (t, x) { return { kind: "guard", av: "!", who: "Guard", tag: "deny-list", time: t, text: x, color: "var(--warn)" }; };
+    var msgs = [app("09:12", "Workplan ready: retry failed speed-test uploads. 4 tasks, tests first. I need a person to approve before I write any code.")];
+    if (S.sentBack) msgs = msgs.concat([
+      me("09:15", "Sent back. Cover the timeout case too."),
+      app("09:16", "Revised. 5 tasks now; the timeout case is task 3. Ready for approval.")
+    ]);
+    if (S.step >= 1) msgs = msgs.concat([
+      me("09:40", "Approved."),
+      app("09:41", "Building against the approved plan."),
+      app("10:03", "CI is green. Pull request opened."),
+      guard("10:03", "The agent tried to approve its own pull request. Denied."),
+      app("10:03", "This pull request needs a human reviewer.")
+    ]);
+    if (S.step >= 2) msgs = msgs.concat([
+      me("10:26", "Approved and merged."),
+      app("10:26", "Merged. Summary posted to #connectivity-releases.")
+    ]);
+    var actions = S.step === 0
+      ? [{ label: "Approve plan", cls: "btn go", run: function () { state.step = 1; render(); } }].concat(
+          S.sentBack ? [] : [{ label: "Send back", cls: "btn", run: function () { state.sentBack = true; render(); } }])
+      : S.step === 1
+        ? [{ label: "Approve and merge", cls: "btn go", run: function () { state.step = 2; render(); } }]
+        : [{ label: "Start again", cls: "btn", run: function () { state.step = 0; state.sentBack = false; render(); } }];
+    return { msgs: msgs, actions: actions };
+  }
+  function render() {
+    var b = build();
+    document.getElementById("count").textContent = "thread · " + b.msgs.length + " messages";
+    document.getElementById("msgs").innerHTML = b.msgs.map(function (g) {
+      return '<div class="msg"><div class="av" data-kind="' + g.kind + '" aria-hidden="true">' + esc(g.av) +
+        '</div><div style="min-width:0"><div><span class="who">' + esc(g.who) + '</span> <span class="m tag">' +
+        esc(g.tag) + " " + g.time + '</span></div><div style="color:' + g.color + '">' + esc(g.text) + "</div></div></div>";
+    }).join("");
+    var acts = document.getElementById("acts");
+    acts.innerHTML = "";
+    b.actions.forEach(function (a) {
+      var btn = document.createElement("button");
+      btn.className = a.cls;
+      btn.textContent = a.label;
+      btn.addEventListener("click", a.run);
+      acts.appendChild(btn);
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

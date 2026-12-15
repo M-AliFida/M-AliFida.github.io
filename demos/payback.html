@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Where does it pay back? — Ali Fida</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.panel{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:28px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 36px}
+.plab{font:12.5px/1.6 var(--fd);color:var(--muted);display:flex;justify-content:space-between;gap:12px}.plab b{font-weight:400;color:var(--text)}
+.ip input[type="range"]{width:100%;height:44px;margin:0;accent-color:var(--accent)}
+.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:24px 0 20px}
+.total .big{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.thead2{display:flex;gap:12px;padding:0 0 8px;font-size:12.5px;color:var(--faint)}
+.rowp{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:10px 0;color:var(--muted);border-top:1px solid var(--border)}
+.rowp b{font-weight:600;color:var(--text)}
+.rowp .n{flex:0 0 96px;text-align:right;font:13px var(--fd);color:var(--text);font-variant-numeric:tabular-nums}
+@media(max-width:640px){.rowp{padding:12px 0}}
+</style>
+</head>
+<body data-depth="1">
+<div class="ip" data-theme="auto">
+<div class="wrap">
+
+<nav aria-label="Site">
+  <a class="m brand" href="../index.html">Ali Fida</a>
+  <a href="../index.html#work">Work</a>
+  <a href="../index.html#demos" class="here">Demos</a>
+  <a href="../cv.html">CV</a>
+</nav>
+
+<header class="phead">
+  <div class="kick">Demo</div>
+  <h1>Where does it pay back?</h1>
+  <p>Six candidate use cases, one model. The cost of running the AI is counted against the time it saves. Move a slider and the order changes.</p>
+</header>
+
+<div class="panel">
+  <div class="ctrls">
+    <div><label class="plab" for="rate"><span>Cost of an hour</span><b>£<span id="ratev">75</span></b></label><input id="rate" type="range" min="30" max="150" step="5" value="75"></div>
+    <div><label class="plab" for="adopt"><span>People who actually use it</span><b><span id="adoptv">70</span>%</b></label><input id="adopt" type="range" min="10" max="100" step="5" value="70"></div>
+    <div><label class="plab" for="run"><span>AI cost per run</span><b>£<span id="runv">0.20</span></b></label><input id="run" type="range" min="5" max="300" step="5" value="20"></div>
+  </div>
+
+  <div class="total" aria-live="polite">
+    <div class="big" id="tnet">£0</div>
+    <div class="m" style="font-size:12.5px;color:var(--muted)">net a year · <span id="thours">0</span> hours released · <span id="trun">£0</span> spent running AI</div>
+  </div>
+
+  <div class="m thead2"><span style="margin-right:auto">ranked by net value</span><span style="flex:0 0 96px;text-align:right">net / year</span><span style="flex:0 0 96px;text-align:right">pays back</span></div>
+  <div id="ranked"></div>
+</div>
+
+<p class="m note">Placeholder use cases and figures, not client data. In the job these inputs come from process discovery and measured token usage. Payback assumes £25k to build each one.</p>
+
+</div>
+</div>
+<script src="../app.js"></script>
+<script>
+(function () {
+  var BUILD = 25000, WEEKS = 46;
+  var cases = [
+    ["Trade-break triage notes", "Operations", 6, 5, 0.5, 2400],
+    ["Marketing material pre-review", "Compliance", 4, 6, 0.4, 300],
+    ["NDA first-pass redline", "Legal", 3, 4, 0.6, 120],
+    ["Invoice exception matching", "Finance", 5, 3, 0.7, 80],
+    ["Due-diligence questionnaire first draft", "Client service", 5, 8, 0.5, 60],
+    ["Policy question-and-answer assistant", "HR", 2, 3, 0.6, 1500]
+  ];
+  var gbp = function (v) { var a = Math.abs(v); var s = v < 0 ? "−£" : "£"; return a >= 1000 ? s + Math.round(a / 1000) + "k" : s + Math.round(a); };
+  var el = function (id) { return document.getElementById(id); };
+  function render() {
+    var rate = +el("rate").value, adoption = +el("adopt").value, runPence = +el("run").value;
+    el("ratev").textContent = rate;
+    el("adoptv").textContent = adoption;
+    el("runv").textContent = (runPence / 100).toFixed(2);
+    var calc = cases.map(function (c) {
+      var hours = c[2] * c[3] * WEEKS * c[4] * (adoption / 100);
+      var run = c[5] * 12 * (runPence / 100);
+      var net = hours * rate - run;
+      var months = net > 0 ? BUILD / (net / 12) : Infinity;
+      return { name: c[0], dept: c[1], hours: hours, run: run, netRaw: net, net: gbp(net),
+        payback: months === Infinity ? "never" : (months > 60 ? "5+ years" : Math.max(1, Math.round(months)) + " months") };
+    });
+    el("tnet").textContent = gbp(calc.reduce(function (s, c) { return s + c.netRaw; }, 0));
+    el("thours").textContent = Math.round(calc.reduce(function (s, c) { return s + c.hours; }, 0)).toLocaleString("en-GB");
+    el("trun").textContent = gbp(calc.reduce(function (s, c) { return s + c.run; }, 0));
+    var ranked = calc.slice().sort(function (a, b) { return b.netRaw - a.netRaw; });
+    el("ranked").innerHTML = ranked.map(function (r) {
+      return '<div class="rowp"><b>' + r.name + '</b><span style="margin-right:auto">' + r.dept +
+        '</span><span class="n">' + r.net + '</span><span class="n">' + r.payback + "</span></div>";
+    }).join("");
+  }
+  ["rate", "adopt", "run"].forEach(function (id) { el(id).addEventListener("input", render); });
+  render();
+})();
+</script>
+</body>
+</html>
