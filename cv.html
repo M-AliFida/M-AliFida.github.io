@@ -123,8 +123,8 @@ a{color:#111827}a:hover{color:#4F46E5}
 <script>
   if (window.CONTACT && location.hash === '#private') {
     var c = document.getElementById('contact');
-    var extra = (CONTACT.email ? '<p class="side">' + CONTACT.email + '</p>' : '') +
-                (CONTACT.phone ? '<p class="side">' + CONTACT.phone + '</p>' : '');
+    var extra = (CONTACT.email ? '<p class="side"><a href="mailto:' + CONTACT.email + '">' + CONTACT.email + '</a></p>' : '') +
+                (CONTACT.phone ? '<p class="side"><a href="tel:' + CONTACT.phone.replace(/[^+\d]/g, '') + '">' + CONTACT.phone + '</a></p>' : '');
     if (c) c.innerHTML = extra + c.innerHTML;
   }
 </script>
